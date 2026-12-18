@@ -15,6 +15,9 @@ if [[ ! -x "$flutter_bin" ]]; then
   rm -f "$archive"
 fi
 
+# Vercel builds may run as root while the cached Flutter SDK has another owner.
+git config --global --add safe.directory "$cache_root/flutter"
+
 "$flutter_bin" config --no-analytics --enable-web
 "$flutter_bin" pub get
 if [[ -n "${API_BASE_URL:-}" ]]; then
