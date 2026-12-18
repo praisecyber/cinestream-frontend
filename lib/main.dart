@@ -316,7 +316,7 @@ class _LoginState extends State<Login> {
                     gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xD9000000), Color(0xB8000000), Color(0xF0000000)],
+              colors: [Color(0x99000000), Color(0x66000000), Color(0xCC000000)],
               stops: [0, 0.48, 1],
             ))),
             SafeArea(
