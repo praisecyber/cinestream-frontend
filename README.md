@@ -11,6 +11,10 @@ This repository is a Flutter project, not a prebuilt static site. The included `
 
 Do not set the Vercel output directory to the source `web/` folder; Flutter must first compile it. Do not put MongoDB credentials, `JWT_SECRET`, or `ADMIN_KEY` in Vercel. Those belong only in the backend host's environment settings.
 
+## Publish the Android download
+
+The landing page's **Download for Android** button points to the latest GitHub release APK. Push a version tag such as `v1.0.1` to trigger the Android release workflow. It builds the app with the production API URL and attaches `cinestream.apk` to the GitHub release. The download link works after that workflow succeeds.
+
 ## Local development
 
 ```powershell

@@ -1,0 +1,47 @@
+name: Android APK release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Build Android APK
+        run: >-
+          flutter build apk --release
+          --dart-define=API_BASE_URL=https://cinestream-backend-1-u604.onrender.com
+
+      - name: Name APK for download
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/cinestream.apk
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: CineStream ${{ github.ref_name }}
+          generate_release_notes: true
+          files: build/app/outputs/flutter-apk/cinestream.apk

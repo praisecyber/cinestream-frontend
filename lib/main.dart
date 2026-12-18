@@ -5,7 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 // Override with --dart-define=API_BASE_URL=http://<host>:3000 for a physical device
 // or a deployed API. Android emulators reach the host machine through 10.0.2.2.
@@ -18,6 +20,12 @@ String get baseUrl => _configuredApiBaseUrl.isNotEmpty
             ? 'http://10.0.2.2:3000'
             : 'http://localhost:3000';
 const red = Color(0xFFE50914);
+const String _androidDownloadUrl = String.fromEnvironment(
+  'ANDROID_DOWNLOAD_URL',
+  defaultValue:
+      'https://github.com/praisecyber/cinestream-frontend/releases/latest/download/cinestream.apk',
+);
+const String _doomsdayTrailerUrl = 'https://www.youtube.com/watch?v=irVNGjRFZGk';
 
 class Api {
   static String? token;
@@ -104,13 +112,389 @@ class _SplashState extends State<Splash> {
           context,
           MaterialPageRoute(
               builder: (_) =>
-                  Api.token == null ? const Login() : const Home()));
+                Api.token == null ? const LandingPage() : const Home()));
     });
   }
 
   @override
   Widget build(BuildContext c) =>
       const Scaffold(body: Center(child: CircularProgressIndicator()));
+}
+
+class LandingPage extends StatefulWidget {
+  const LandingPage({super.key});
+
+  @override
+  State<LandingPage> createState() => _LandingPageState();
+}
+
+class _LandingPageState extends State<LandingPage> {
+  final _downloadKey = GlobalKey();
+  final _trailerKey = GlobalKey();
+  late final YoutubePlayerController _trailer =
+      YoutubePlayerController.fromVideoId(
+    videoId: 'irVNGjRFZGk',
+    autoPlay: false,
+    params: const YoutubePlayerParams(showFullscreenButton: true),
+  );
+
+  @override
+  void dispose() {
+    _trailer.close();
+    super.dispose();
+  }
+
+  Future<void> _download() async {
+    final uri = Uri.parse(_androidDownloadUrl);
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('The Android download could not be opened.'),
+      ));
+    }
+  }
+
+  void _scrollTo(GlobalKey key) {
+    final target = key.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 550),
+        curve: Curves.easeInOut,
+      );
+    }
+  }
+
+  Widget _brand() => const Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.play_circle_fill_rounded, color: red, size: 34),
+        SizedBox(width: 8),
+        Text('CINESTREAM',
+            style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.4)),
+      ]);
+
+  Widget _downloadButton({bool compact = false}) => FilledButton.icon(
+        onPressed: _download,
+        icon: const Icon(Icons.download_rounded, size: 19),
+        label: Text(compact ? 'Get the app' : 'Download for Android'),
+        style: FilledButton.styleFrom(
+          backgroundColor: red,
+          foregroundColor: Colors.white,
+          padding: EdgeInsets.symmetric(
+              horizontal: compact ? 14 : 22, vertical: compact ? 13 : 17),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        ),
+      );
+
+  Widget _trailerCard() => Container(
+        key: _trailerKey,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: const Color(0xFF111116),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          boxShadow: const [
+            BoxShadow(color: Colors.black54, blurRadius: 35, offset: Offset(0, 18))
+          ],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          YoutubePlayer(controller: _trailer, aspectRatio: 16 / 9),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 15, 18, 17),
+            child: Row(children: [
+              const Icon(Icons.movie_creation_outlined, color: red, size: 20),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('AVENGERS: DOOMSDAY',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                      SizedBox(height: 3),
+                      Text('Official trailer · Marvel Entertainment',
+                          style: TextStyle(color: Colors.white60, fontSize: 12)),
+                    ]),
+              ),
+              IconButton(
+                tooltip: 'Open official trailer on YouTube',
+                onPressed: () => launchUrl(Uri.parse(_doomsdayTrailerUrl),
+                    mode: LaunchMode.externalApplication),
+                icon: const Icon(Icons.open_in_new, color: Colors.white70),
+              ),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _feature(IconData icon, String title, String subtitle) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: const Color(0xFF121218),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: red, size: 25),
+          const SizedBox(height: 14),
+          Text(title,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          const SizedBox(height: 7),
+          Text(subtitle,
+              style: const TextStyle(
+                  color: Colors.white60, height: 1.45, fontSize: 13)),
+        ]),
+      );
+
+  Widget _featureGrid(bool compact) => GridView.count(
+        crossAxisCount: compact ? 1 : 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        childAspectRatio: compact ? 3.3 : 1.5,
+        children: [
+          _feature(Icons.explore_outlined, 'Find your next favorite',
+              'Browse a handpicked library and discover a new story.'),
+          _feature(Icons.bookmark_border_rounded, 'Keep your list close',
+              'Save movies for later and make your own watchlist.'),
+          _feature(Icons.play_circle_outline_rounded, 'Pick up where you left off',
+              'Your viewing progress stays ready for next time.'),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: const Color(0xFF08090C),
+        body: LayoutBuilder(builder: (context, constraints) {
+          final compact = constraints.maxWidth < 760;
+          final contentWidth = constraints.maxWidth.clamp(0, 1180).toDouble();
+          return Stack(children: [
+            Positioned.fill(
+              child: Image.network(
+                'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=2400&q=85',
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xD908090C),
+                      Color(0xF208090C),
+                      Color(0xFF08090C),
+                    ],
+                    stops: [0, 0.34, 0.72],
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Center(
+                child: SizedBox(
+                  width: contentWidth,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 20 : 36, vertical: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          _brand(),
+                          const Spacer(),
+                          if (!compact) ...[
+                            TextButton(
+                              onPressed: () => _scrollTo(_trailerKey),
+                              child: const Text('TRAILER',
+                                  style: TextStyle(
+                                      color: Colors.white70,
+                                      letterSpacing: 1)),
+                            ),
+                            const SizedBox(width: 12),
+                          ],
+                          _downloadButton(compact: compact),
+                        ]),
+                        SizedBox(height: compact ? 50 : 86),
+                        if (compact) ...[
+                          _heroCopy(compact),
+                          const SizedBox(height: 30),
+                          _trailerCard(),
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: _heroCopy(compact)),
+                              const SizedBox(width: 48),
+                              Expanded(child: _trailerCard()),
+                            ],
+                          ),
+                        SizedBox(height: compact ? 76 : 110),
+                        const Text('MADE FOR MOVIE NIGHTS',
+                            style: TextStyle(
+                                color: red,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 2,
+                                fontSize: 12)),
+                        const SizedBox(height: 12),
+                        Text('Everything you love about the movies.',
+                            style: TextStyle(
+                                fontSize: compact ? 27 : 36,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.8)),
+                        const SizedBox(height: 25),
+                        _featureGrid(compact),
+                        const SizedBox(height: 56),
+                        Container(
+                          key: _downloadKey,
+                          width: double.infinity,
+                          padding: EdgeInsets.all(compact ? 24 : 38),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF311015), Color(0xFF171116)],
+                            ),
+                            border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.1)),
+                          ),
+                          child: Flex(
+                            direction: compact ? Axis.vertical : Axis.horizontal,
+                            crossAxisAlignment: compact
+                                ? CrossAxisAlignment.start
+                                : CrossAxisAlignment.center,
+                            children: [
+                              if (compact)
+                                _downloadCopy(compact)
+                              else
+                                Expanded(child: _downloadCopy(compact)),
+                              SizedBox(
+                                  width: compact ? 0 : 24,
+                                  height: compact ? 22 : 0),
+                              Wrap(spacing: 10, runSpacing: 10, children: [
+                                _downloadButton(),
+                                OutlinedButton.icon(
+                                  onPressed: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                          builder: (_) => const Login())),
+                                  icon: const Icon(Icons.play_arrow_rounded),
+                                  label: const Text('Open CineStream'),
+                                  style: OutlinedButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      side: const BorderSide(color: Colors.white38),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 18, vertical: 17)),
+                                ),
+                              ]),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 36),
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 24),
+                            child: Text(
+                              'CineStream is an independent app. The Avengers: Doomsday trailer is embedded from Marvel Entertainment via YouTube. CineStream is not affiliated with Marvel or Disney.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.42),
+                                  fontSize: 11,
+                                  height: 1.5),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]);
+        }),
+      );
+
+  Widget _downloadCopy(bool compact) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('YOUR NEXT MOVIE NIGHT STARTS HERE',
+              style: TextStyle(
+                  color: Colors.white60,
+                  letterSpacing: 1.5,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          Text('Take CineStream with you.',
+              style: TextStyle(
+                  fontSize: compact ? 25 : 31, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text('Get the Android app, or start watching in your browser.',
+              style: TextStyle(color: Colors.white70, height: 1.5)),
+        ],
+      );
+
+  Widget _heroCopy(bool compact) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(
+              color: red.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: red.withValues(alpha: 0.35)),
+            ),
+            child: const Text('DISCOVER YOUR NEXT FAVORITE',
+                style: TextStyle(
+                    color: Color(0xFFFF8B91),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.5)),
+          ),
+          const SizedBox(height: 21),
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Your cinema.\n'),
+              TextSpan(
+                  text: 'Everywhere.',
+                  style: TextStyle(color: red.withValues(alpha: 0.95))),
+            ]),
+            style: TextStyle(
+                fontSize: compact ? 44 : 60,
+                height: 1.02,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -2),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Discover movies, build your watchlist, and pick up right where you left off. Great stories are always within reach.',
+            style: TextStyle(color: Colors.white70, fontSize: 16, height: 1.6),
+          ),
+          const SizedBox(height: 25),
+          Wrap(spacing: 11, runSpacing: 10, children: [
+            _downloadButton(),
+            OutlinedButton.icon(
+              onPressed: () => _scrollTo(_trailerKey),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Watch the trailer'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white38),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 13),
+          const Text('Android app · Free to download',
+              style: TextStyle(color: Colors.white54, fontSize: 12)),
+        ],
+      );
 }
 
 class Login extends StatefulWidget {
