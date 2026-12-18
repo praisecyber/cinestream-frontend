@@ -1,6 +1,9 @@
 {
   "framework": null,
   "buildCommand": "bash ./vercel-build.sh",
+  "env": {
+    "API_BASE_URL": "https://cinestream-backend-1-u604.onrender.com"
+  },
   "outputDirectory": "build/web",
   "rewrites": [
     {

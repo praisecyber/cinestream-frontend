@@ -12,9 +12,11 @@ import 'package:video_player/video_player.dart';
 const String _configuredApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 String get baseUrl => _configuredApiBaseUrl.isNotEmpty
     ? _configuredApiBaseUrl
-    : defaultTargetPlatform == TargetPlatform.android && !kIsWeb
-        ? 'http://10.0.2.2:3000'
-        : 'http://localhost:3000';
+    : kIsWeb
+        ? 'https://cinestream-backend-1-u604.onrender.com'
+        : defaultTargetPlatform == TargetPlatform.android
+            ? 'http://10.0.2.2:3000'
+            : 'http://localhost:3000';
 const red = Color(0xFFE50914);
 
 class Api {
@@ -684,6 +686,20 @@ class _DetailState extends State<Detail> {
             style: const TextStyle(color: Colors.grey)),
         const SizedBox(height: 12),
         Text(m['desc'] ?? ''),
+        if ((m['rights'] ?? '').toString().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.amber.withOpacity(.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.amber.withOpacity(.35)),
+            ),
+            child: Text(m['rights'],
+                style: const TextStyle(fontSize: 12, color: Colors.amber)),
+          ),
+        ],
         const SizedBox(height: 20),
         Row(children: [
           Expanded(

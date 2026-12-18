@@ -20,6 +20,7 @@ git config --global --add safe.directory "$cache_root/flutter"
 
 "$flutter_bin" config --no-analytics --enable-web
 "$flutter_bin" pub get
+API_BASE_URL="${API_BASE_URL:-https://cinestream-backend-1-u604.onrender.com}"
 if [[ -n "${API_BASE_URL:-}" ]]; then
   if [[ "$API_BASE_URL" != https://* ]]; then
     echo "API_BASE_URL must use HTTPS for a deployed site." >&2
