@@ -1,17 +1,21 @@
-# cinestream
+# CineStream Flutter frontend
 
-A new Flutter project.
+## Deploy on Vercel
 
-## Getting Started
+This repository is a Flutter project, not a prebuilt static site. The included `vercel.json` and `vercel-build.sh` download the Flutter SDK, build the web app, and publish `build/web` so Vercel does not serve a 404 for the repository source tree.
 
-This project is a starting point for a Flutter application.
+1. Deploy the Node.js backend separately and confirm its `/health` endpoint reports `"database":"connected"`.
+2. In Vercel, import `praisecyber/cinestream-frontend`. Set the **Root Directory** to `./` (the repository root) and use the `main` branch.
+3. To enable API calls, add `API_BASE_URL` under Vercel project environment variables for **Production**, **Preview**, and **Development**. Set it to the deployed backend origin, for example `https://your-api.example.com` (no trailing slash). It must use HTTPS. The web page can still build without this setting, but API calls will use the local default and won't reach the deployed backend.
+4. Redeploy after saving the environment variable. The deployment build installs Flutter `3.50.3` and publishes `build/web`; Vercel rewrites app routes to Flutter's `index.html`.
 
-A few resources to get you started if this is your first Flutter project:
+Do not set the Vercel output directory to the source `web/` folder; Flutter must first compile it. Do not put MongoDB credentials, `JWT_SECRET`, or `ADMIN_KEY` in Vercel. Those belong only in the backend host's environment settings.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Local development
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter pub get
+flutter run -d chrome
+```
+
+The default local web API is `http://localhost:3000`. To use another backend locally, pass `--dart-define=API_BASE_URL=https://your-api.example.com`.
