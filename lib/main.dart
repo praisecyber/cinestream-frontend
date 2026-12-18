@@ -11,10 +11,10 @@ import 'package:video_player/video_player.dart';
 // or a deployed API. Android emulators reach the host machine through 10.0.2.2.
 const String _configuredApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 String get baseUrl => _configuredApiBaseUrl.isNotEmpty
-  ? _configuredApiBaseUrl
-  : defaultTargetPlatform == TargetPlatform.android && !kIsWeb
-    ? 'http://10.0.2.2:3000'
-    : 'http://localhost:3000';
+    ? _configuredApiBaseUrl
+    : defaultTargetPlatform == TargetPlatform.android && !kIsWeb
+        ? 'http://10.0.2.2:3000'
+        : 'http://localhost:3000';
 const red = Color(0xFFE50914);
 
 class Api {
@@ -29,27 +29,35 @@ class Api {
       r = await http.Response.fromStream(await rq.send())
           .timeout(const Duration(seconds: 15));
     } on TimeoutException {
-      throw Exception('The API at $baseUrl timed out. Check that the backend is running.');
+      throw Exception(
+          'The API at $baseUrl timed out. Check that the backend is running.');
     } on http.ClientException catch (e) {
       throw Exception('Could not connect to the API at $baseUrl: ${e.message}');
     }
     final j = r.body.isEmpty ? null : jsonDecode(r.body);
-    if (r.statusCode >= 400) throw Exception(j?['error'] ?? 'Error ${r.statusCode}');
+    if (r.statusCode >= 400)
+      throw Exception(j?['error'] ?? 'Error ${r.statusCode}');
     return j;
   }
 }
 
 Color hex(String s) {
   final value = s.startsWith('#') ? s.substring(1) : s;
-  return value.length == 6 ? Color(int.parse('FF$value', radix: 16)) : const Color(0xFF333333);
+  return value.length == 6
+      ? Color(int.parse('FF$value', radix: 16))
+      : const Color(0xFF333333);
 }
+
 BoxDecoration poster(Map m, {double r = 10}) {
   final colors = m['colors'] is List && (m['colors'] as List).length >= 2
       ? [hex(m['colors'][0].toString()), hex(m['colors'][1].toString())]
       : [const Color(0xFF333333), const Color(0xFF777777)];
   return BoxDecoration(
       borderRadius: BorderRadius.circular(r),
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors));
+      gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors));
 }
 
 void main() => runApp(const CineApp());
@@ -80,12 +88,17 @@ class _SplashState extends State<Splash> {
     SharedPreferences.getInstance().then((p) {
       if (!mounted) return;
       Api.token = p.getString('token');
-      Navigator.pushReplacement(context, MaterialPageRoute(
-          builder: (_) => Api.token == null ? const Login() : const Home()));
+      Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+              builder: (_) =>
+                  Api.token == null ? const Login() : const Home()));
     });
   }
+
   @override
-  Widget build(BuildContext c) => const Scaffold(body: Center(child: CircularProgressIndicator()));
+  Widget build(BuildContext c) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
 }
 
 class Login extends StatefulWidget {
@@ -96,42 +109,346 @@ class Login extends StatefulWidget {
 
 class _LoginState extends State<Login> {
   final email = TextEditingController(), pass = TextEditingController();
+  static const backgrounds = [
+    'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=2400&q=85',
+    'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=2400&q=85',
+    'https://images.unsplash.com/photo-1440404653325-ab127d49abc1?auto=format&fit=crop&w=2400&q=85',
+    'https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=2400&q=85',
+    'https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=2400&q=85',
+  ];
   bool register = false, busy = false;
   String? err;
+  Timer? _slideshowTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _slideshowTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (mounted)
+        setState(() =>
+            _backgroundIndex = (_backgroundIndex + 1) % backgrounds.length);
+    });
+  }
+
+  int _backgroundIndex = 0;
+
+  @override
+  void dispose() {
+    _slideshowTimer?.cancel();
+    email.dispose();
+    pass.dispose();
+    super.dispose();
+  }
+
   Future<void> submit() async {
-    setState(() { busy = true; err = null; });
+    setState(() {
+      busy = true;
+      err = null;
+    });
     try {
-      final r = await Api.call('POST', register ? '/auth/register' : '/auth/login',
+      final r = await Api.call(
+          'POST',
+          register ? '/auth/register' : '/auth/login',
           {'email': email.text.trim(), 'password': pass.text});
       Api.token = r['token'];
       (await SharedPreferences.getInstance()).setString('token', Api.token!);
-      if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Home()));
+      if (mounted) {
+        Navigator.pushReplacement(
+            context, MaterialPageRoute(builder: (_) => const Home()));
+      }
     } catch (e) {
-      setState(() => err = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        setState(() => err = e.toString().replaceFirst('Exception: ', ''));
+      }
     }
     if (mounted) setState(() => busy = false);
   }
-  @override
-  Widget build(BuildContext c) => Scaffold(
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(children: [
-                const Text('CINESTREAM', style: TextStyle(color: red, fontSize: 30, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 24),
-                TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
-                const SizedBox(height: 12),
-                TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder())),
-                if (err != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(err!, style: const TextStyle(color: Colors.redAccent))),
-                const SizedBox(height: 16),
-                SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : submit, child: Text(register ? 'Create account' : 'Log in'))),
-                TextButton(onPressed: () => setState(() => register = !register), child: Text(register ? 'Have an account? Log in' : 'New here? Create account')),
-              ]),
+
+  Widget _loginCard() => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(42, 42, 42, 34),
+        decoration: BoxDecoration(
+          color: const Color(0xF20B0B0F),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 40,
+                offset: const Offset(0, 20)),
+          ],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(register ? 'Create your account' : 'Sign in',
+              style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5)),
+          const SizedBox(height: 8),
+          Text(
+              register
+                  ? 'Your next favorite story starts here.'
+                  : 'Welcome back. Your stories are waiting.',
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.65), fontSize: 14)),
+          const SizedBox(height: 30),
+          TextField(
+            controller: email,
+            keyboardType: TextInputType.emailAddress,
+            style: const TextStyle(color: Colors.white),
+            decoration: _inputDecoration('Email address', Icons.mail_outline),
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: pass,
+            obscureText: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: _inputDecoration('Password', Icons.lock_outline),
+            onSubmitted: (_) => busy ? null : submit(),
+          ),
+          if (err != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                  color: red.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8)),
+              child: Text(err!,
+                  style:
+                      const TextStyle(color: Color(0xFFFF8A8A), fontSize: 13)),
+            ),
+          ],
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: red,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8))),
+              onPressed: busy ? null : submit,
+              child: busy
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white))
+                  : Text(register ? 'Create account' : 'Sign in',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
             ),
           ),
-        ),
+          const SizedBox(height: 22),
+          Row(children: [
+            Text(register ? 'Already a member?' : 'New to CineStream?',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.62))),
+            TextButton(
+              onPressed: busy
+                  ? null
+                  : () => setState(() {
+                        register = !register;
+                        err = null;
+                      }),
+              style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 8)),
+              child: Text(register ? 'Sign in' : 'Create an account',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          Text('Your membership opens a world of stories.',
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.45), fontSize: 12)),
+        ]),
+      );
+
+  InputDecoration _inputDecoration(String label, IconData icon) =>
+      InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+        prefixIcon: Icon(icon, color: Colors.white54, size: 20),
+        filled: true,
+        fillColor: const Color(0xFF25252B),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide:
+                BorderSide(color: Colors.white.withValues(alpha: 0.12))),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: Colors.white70)),
+      );
+
+  @override
+  Widget build(BuildContext c) => Scaffold(
+        body: LayoutBuilder(builder: (context, constraints) {
+          final compact = constraints.maxWidth < 720;
+          return Stack(fit: StackFit.expand, children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 1400),
+              child: Image.network(
+                backgrounds[_backgroundIndex],
+                key: ValueKey(_backgroundIndex),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF24242D), Color(0xFF09090D)],
+                    ),
+                  ),
+                  child: const Center(
+                    child: Icon(Icons.local_movies_outlined,
+                        size: 96, color: Colors.white10),
+                  ),
+                ),
+              ),
+            ),
+            const DecoratedBox(
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xD9000000), Color(0xB8000000), Color(0xF0000000)],
+              stops: [0, 0.48, 1],
+            ))),
+            SafeArea(
+                child: Column(children: [
+              Padding(
+                padding: EdgeInsets.symmetric(
+                    horizontal:
+                        compact ? 22 : 6.5 * (constraints.maxWidth / 100),
+                    vertical: 22),
+                child: Row(children: [
+                  const Icon(Icons.play_circle_fill_rounded,
+                      color: red, size: 38),
+                  const SizedBox(width: 8),
+                  const Text('CINESTREAM',
+                      style: TextStyle(
+                          color: red,
+                          fontSize: 25,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.2)),
+                  const Spacer(),
+                  if (!compact)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: Colors.white24)),
+                      child: const Row(children: [
+                        Icon(Icons.language, size: 16),
+                        SizedBox(width: 6),
+                        Text('Premium stories')
+                      ]),
+                    ),
+                ]),
+              ),
+              Expanded(
+                  child: Center(
+                      child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 18 : 32, vertical: 24),
+                child: compact
+                    ? Center(
+                        child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 430),
+                        child: _loginCard(),
+                      ))
+                    : ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Row(children: [
+                          const Expanded(
+                              child: Padding(
+                            padding: EdgeInsets.only(right: 48),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                      'A universe of stories.\nOne place to watch.',
+                                      style: TextStyle(
+                                          fontSize: 54,
+                                          height: 1.08,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -1.5)),
+                                  SizedBox(height: 20),
+                                  Text(
+                                      'Find your next favorite film, pick up where you left off, and make every night a premiere.',
+                                      style: TextStyle(
+                                          fontSize: 18,
+                                          height: 1.5,
+                                          color: Colors.white70)),
+                                  SizedBox(height: 24),
+                                  Row(children: [
+                                    Icon(Icons.movie_filter_outlined,
+                                        color: red, size: 20),
+                                    SizedBox(width: 9),
+                                    Text('Discover. Stream. Repeat.',
+                                        style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600)),
+                                  ]),
+                                ]),
+                          )),
+                          SizedBox(width: 430, child: _loginCard()),
+                        ]),
+                      ),
+              ))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(backgrounds.length, (index) {
+                      final selected = index == _backgroundIndex;
+                      return Semantics(
+                        button: true,
+                        selected: selected,
+                        label: 'Show cinematic background ${index + 1}',
+                        child: InkWell(
+                          onTap: () => setState(() => _backgroundIndex = index),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 8),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 250),
+                              width: selected ? 24 : 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? red
+                                    : Colors.white.withValues(alpha: 0.52),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 3),
+                  Text('A new cinematic backdrop every five minutes',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.white.withValues(alpha: 0.58),
+                          letterSpacing: 0.2)),
+                ]),
+              ),
+            ])),
+          ]);
+        }),
       );
 }
 
@@ -149,15 +466,27 @@ class _HomeState extends State<Home> {
   String? err;
 
   @override
-  void initState() { super.initState(); load(); }
+  void initState() {
+    super.initState();
+    load();
+  }
 
   Future<void> load() async {
     try {
       final m = await Api.call('GET', '/movies');
       final me = await Api.call('GET', '/me');
-      setState(() { movies = m; list = me['list']; progress = me['progress']; loading = false; err = null; });
+      setState(() {
+        movies = m;
+        list = me['list'];
+        progress = me['progress'];
+        loading = false;
+        err = null;
+      });
     } catch (e) {
-      setState(() { err = e.toString().replaceFirst('Exception: ', ''); loading = false; });
+      setState(() {
+        err = e.toString().replaceFirst('Exception: ', '');
+        loading = false;
+      });
       if (err == 'Please log in') logout();
     }
   }
@@ -165,39 +494,70 @@ class _HomeState extends State<Home> {
   Future<void> logout() async {
     (await SharedPreferences.getInstance()).remove('token');
     Api.token = null;
-    if (mounted) Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const Login()));
+    if (mounted)
+      Navigator.pushReplacement(
+          context, MaterialPageRoute(builder: (_) => const Login()));
   }
 
   Future<void> open(Map m) async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => Detail(movie: m, inList: list.contains(m['id']), progress: progress[m['id'].toString()])));
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => Detail(
+                movie: m,
+                inList: list.contains(m['id']),
+                progress: progress[m['id'].toString()])));
     load();
   }
 
   Widget rowOf(String title, List items) {
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+      Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Text(title,
+              style:
+                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
       SizedBox(
         height: 240,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
           itemCount: items.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (_, i) {
             final m = items[i];
             final p = progress[m['id'].toString()];
-            final pc = (p != null && p['d'] > 0) ? (p['t'] / p['d']).clamp(0.0, 1.0) : 0.0;
+            final pc = (p != null && p['d'] > 0)
+                ? (p['t'] / p['d']).clamp(0.0, 1.0)
+                : 0.0;
             return GestureDetector(
               onTap: () => open(m),
               child: SizedBox(
                 width: 140,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(height: 200, decoration: poster(m), alignment: Alignment.bottomLeft, padding: const EdgeInsets.all(10),
-                      child: Stack(children: [Align(alignment: Alignment.bottomLeft, child: Text(m['title'], style: const TextStyle(fontWeight: FontWeight.bold)))])),
-                  if (pc > 0) LinearProgressIndicator(value: pc, color: red, minHeight: 3),
-                  Padding(padding: const EdgeInsets.only(top: 6), child: Text('${m['year']} · ${m['mins']} min', style: const TextStyle(color: Colors.grey, fontSize: 12))),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                          height: 200,
+                          decoration: poster(m),
+                          alignment: Alignment.bottomLeft,
+                          padding: const EdgeInsets.all(10),
+                          child: Stack(children: [
+                            Align(
+                                alignment: Alignment.bottomLeft,
+                                child: Text(m['title'],
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold)))
+                          ])),
+                      if (pc > 0)
+                        LinearProgressIndicator(
+                            value: pc, color: red, minHeight: 3),
+                      Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text('${m['year']} · ${m['mins']} min',
+                              style: const TextStyle(
+                                  color: Colors.grey, fontSize: 12))),
+                    ]),
               ),
             );
           },
@@ -208,33 +568,78 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext c) {
-    final genres = ['All', ...{...movies.expand((m) => m['genre'] as List)}];
-    final shown = movies.where((m) => m['title'].toString().toLowerCase().contains(q) && (genre == 'All' || (m['genre'] as List).contains(genre))).toList();
+    final genres = [
+      'All',
+      ...{...movies.expand((m) => m['genre'] as List)}
+    ];
+    final shown = movies
+        .where((m) =>
+            m['title'].toString().toLowerCase().contains(q) &&
+            (genre == 'All' || (m['genre'] as List).contains(genre)))
+        .toList();
     final searching = q.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('CINESTREAM', style: TextStyle(color: red, fontWeight: FontWeight.w800)),
+        title: const Text('CINESTREAM',
+            style: TextStyle(color: red, fontWeight: FontWeight.w800)),
         backgroundColor: Colors.transparent,
-        actions: [IconButton(icon: const Icon(Icons.logout), onPressed: logout)],
+        actions: [
+          IconButton(icon: const Icon(Icons.logout), onPressed: logout)
+        ],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : err != null
-              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(err!), TextButton(onPressed: load, child: const Text('Retry'))]))
+              ? Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(err!),
+                  TextButton(onPressed: load, child: const Text('Retry'))
+                ]))
               : RefreshIndicator(
                   onRefresh: load,
                   child: ListView(children: [
-                    Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: TextField(
-                      onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
-                      decoration: InputDecoration(hintText: 'Search movies…', prefixIcon: const Icon(Icons.search), filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none)),
-                    )),
-                    SizedBox(height: 52, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-                      for (final g in genres) Padding(padding: const EdgeInsets.all(6), child: ChoiceChip(label: Text(g), selected: g == genre, onSelected: (_) => setState(() => genre = g))),
-                    ])),
-                    if (!searching) rowOf('Continue watching', movies.where((m) => (progress[m['id'].toString()]?['t'] ?? 0) > 5).toList()),
-                    if (!searching) rowOf('My List', movies.where((m) => list.contains(m['id'])).toList()),
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: TextField(
+                          onChanged: (v) =>
+                              setState(() => q = v.trim().toLowerCase()),
+                          decoration: InputDecoration(
+                              hintText: 'Search movies…',
+                              prefixIcon: const Icon(Icons.search),
+                              filled: true,
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(30),
+                                  borderSide: BorderSide.none)),
+                        )),
+                    SizedBox(
+                        height: 52,
+                        child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            children: [
+                              for (final g in genres)
+                                Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: ChoiceChip(
+                                        label: Text(g),
+                                        selected: g == genre,
+                                        onSelected: (_) =>
+                                            setState(() => genre = g))),
+                            ])),
+                    if (!searching)
+                      rowOf(
+                          'Continue watching',
+                          movies
+                              .where((m) =>
+                                  (progress[m['id'].toString()]?['t'] ?? 0) > 5)
+                              .toList()),
+                    if (!searching)
+                      rowOf('My List',
+                          movies.where((m) => list.contains(m['id'])).toList()),
                     rowOf(searching ? 'Results' : 'All titles', shown),
-                    if (!searching && genre == 'All') rowOf('Trending', movies.where((m) => m['hot'] == true).toList()),
+                    if (!searching && genre == 'All')
+                      rowOf('Trending',
+                          movies.where((m) => m['hot'] == true).toList()),
                     const SizedBox(height: 32),
                   ]),
                 ),
@@ -246,7 +651,8 @@ class Detail extends StatefulWidget {
   final Map movie;
   final bool inList;
   final Map? progress;
-  const Detail({super.key, required this.movie, required this.inList, this.progress});
+  const Detail(
+      {super.key, required this.movie, required this.inList, this.progress});
   @override
   State<Detail> createState() => _DetailState();
 }
@@ -261,21 +667,34 @@ class _DetailState extends State<Detail> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Container(height: 180, decoration: poster(m, r: 16)),
         const SizedBox(height: 16),
-        Text(m['title'], style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-        Text('${m['year']} · ${m['mins']} min · ${(m['genre'] as List).join(', ')}', style: const TextStyle(color: Colors.grey)),
+        Text(m['title'],
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+        Text(
+            '${m['year']} · ${m['mins']} min · ${(m['genre'] as List).join(', ')}',
+            style: const TextStyle(color: Colors.grey)),
         const SizedBox(height: 12),
         Text(m['desc'] ?? ''),
         const SizedBox(height: 20),
         Row(children: [
-          Expanded(child: FilledButton.icon(icon: const Icon(Icons.play_arrow), label: const Text('Play'),
-              onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => Player(movie: m, startAt: (widget.progress?['t'] ?? 0).toDouble()))))),
+          Expanded(
+              child: FilledButton.icon(
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text('Play'),
+                  onPressed: () => Navigator.push(
+                      c,
+                      MaterialPageRoute(
+                          builder: (_) => Player(
+                              movie: m,
+                              startAt:
+                                  (widget.progress?['t'] ?? 0).toDouble()))))),
           const SizedBox(width: 12),
           OutlinedButton.icon(
-            icon: Icon(inList ? Icons.check : Icons.add), label: const Text('My List'),
-            onPressed: () async {
-              final r = await Api.call('POST', '/list/${m['id']}');
-              setState(() => inList = (r['list'] as List).contains(m['id']));
-            }),
+              icon: Icon(inList ? Icons.check : Icons.add),
+              label: const Text('My List'),
+              onPressed: () async {
+                final r = await Api.call('POST', '/list/${m['id']}');
+                setState(() => inList = (r['list'] as List).contains(m['id']));
+              }),
         ]),
       ]),
     );
@@ -302,9 +721,13 @@ class _PlayerState extends State<Player> {
     // VideoPlayer plays .mp4 and HLS (.m3u8) natively on Android and iOS.
     v = VideoPlayerController.networkUrl(Uri.parse(widget.movie['src']));
     v.initialize().then((_) {
-      if (widget.startAt > 5) v.seekTo(Duration(seconds: widget.startAt.toInt()));
+      if (widget.startAt > 5)
+        v.seekTo(Duration(seconds: widget.startAt.toInt()));
       v.addListener(save);
-      setState(() => ch = ChewieController(videoPlayerController: v, autoPlay: true, aspectRatio: v.value.aspectRatio));
+      setState(() => ch = ChewieController(
+          videoPlayerController: v,
+          autoPlay: true,
+          aspectRatio: v.value.aspectRatio));
     }).catchError((_) => setState(() => err = 'Couldn’t load this video.'));
   }
 
@@ -312,16 +735,31 @@ class _PlayerState extends State<Player> {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - lastSave < 5000 || !v.value.isInitialized) return;
     lastSave = now;
-    Api.call('PUT', '/progress/${widget.movie['id']}', {'t': v.value.position.inSeconds, 'd': v.value.duration.inSeconds}).catchError((_) {});
+    Api.call('PUT', '/progress/${widget.movie['id']}', {
+      't': v.value.position.inSeconds,
+      'd': v.value.duration.inSeconds
+    }).catchError((_) {});
   }
 
   @override
-  void dispose() { save(); v.removeListener(save); ch?.dispose(); v.dispose(); super.dispose(); }
+  void dispose() {
+    save();
+    v.removeListener(save);
+    ch?.dispose();
+    v.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext c) => Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(title: Text(widget.movie['title']), backgroundColor: Colors.black),
-        body: Center(child: err != null ? Text(err!) : ch == null ? const CircularProgressIndicator() : Chewie(controller: ch!)),
+        appBar: AppBar(
+            title: Text(widget.movie['title']), backgroundColor: Colors.black),
+        body: Center(
+            child: err != null
+                ? Text(err!)
+                : ch == null
+                    ? const CircularProgressIndicator()
+                    : Chewie(controller: ch!)),
       );
 }
