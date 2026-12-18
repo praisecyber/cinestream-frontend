@@ -49,6 +49,16 @@ Color hex(String s) {
 }
 
 BoxDecoration poster(Map m, {double r = 10}) {
+  final image = m['image']?.toString().trim() ?? '';
+  if (image.isNotEmpty) {
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(r),
+      image: DecorationImage(
+        image: NetworkImage(image),
+        fit: BoxFit.cover,
+      ),
+    );
+  }
   final colors = m['colors'] is List && (m['colors'] as List).length >= 2
       ? [hex(m['colors'][0].toString()), hex(m['colors'][1].toString())]
       : [const Color(0xFF333333), const Color(0xFF777777)];
