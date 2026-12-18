@@ -131,6 +131,7 @@ class LandingPage extends StatefulWidget {
 class _LandingPageState extends State<LandingPage> {
   final _downloadKey = GlobalKey();
   final _trailerKey = GlobalKey();
+  final _featuresKey = GlobalKey();
   late final YoutubePlayerController _trailer =
       YoutubePlayerController.fromVideoId(
     videoId: 'irVNGjRFZGk',
@@ -201,6 +202,37 @@ class _LandingPageState extends State<LandingPage> {
           ],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(17, 15, 17, 13),
+            child: Row(children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: red.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: red.withValues(alpha: 0.4)),
+                ),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.circle, color: red, size: 8),
+                  SizedBox(width: 7),
+                  Text('OFFICIAL TRAILER 01',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8)),
+                ]),
+              ),
+              const Spacer(),
+              const Text('MARVEL ENTERTAINMENT',
+                  style: TextStyle(
+                      color: Colors.white54,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1)),
+            ]),
+          ),
           YoutubePlayer(controller: _trailer, aspectRatio: 16 / 9),
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 15, 18, 17),
@@ -215,7 +247,7 @@ class _LandingPageState extends State<LandingPage> {
                           style: TextStyle(
                               fontWeight: FontWeight.w800, letterSpacing: 0.5)),
                       SizedBox(height: 3),
-                      Text('Official trailer · Marvel Entertainment',
+                        Text('Play here or open the official YouTube video',
                           style: TextStyle(color: Colors.white60, fontSize: 12)),
                     ]),
               ),
@@ -312,6 +344,13 @@ class _LandingPageState extends State<LandingPage> {
                           const Spacer(),
                           if (!compact) ...[
                             TextButton(
+                              onPressed: () => _scrollTo(_featuresKey),
+                              child: const Text('FEATURES',
+                                  style: TextStyle(
+                                      color: Colors.white70,
+                                      letterSpacing: 1)),
+                            ),
+                            TextButton(
                               onPressed: () => _scrollTo(_trailerKey),
                               child: const Text('TRAILER',
                                   style: TextStyle(
@@ -337,7 +376,9 @@ class _LandingPageState extends State<LandingPage> {
                             ],
                           ),
                         SizedBox(height: compact ? 76 : 110),
-                        const Text('MADE FOR MOVIE NIGHTS',
+                        Text(
+                          'MADE FOR MOVIE NIGHTS',
+                          key: _featuresKey,
                             style: TextStyle(
                                 color: red,
                                 fontWeight: FontWeight.w800,
@@ -481,7 +522,7 @@ class _LandingPageState extends State<LandingPage> {
             OutlinedButton.icon(
               onPressed: () => _scrollTo(_trailerKey),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Watch the trailer'),
+              label: const Text('Watch trailer 01'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
                 side: const BorderSide(color: Colors.white38),
